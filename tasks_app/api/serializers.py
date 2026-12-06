@@ -121,6 +121,7 @@ class CommentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comment
         fields = ["id", "created_at", "author", "content"]
+        read_only_fields = ["id", "created_at", "author"]
 
     def get_author(self, obj):
         return obj.author.first_name or obj.author.username

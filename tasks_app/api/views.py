@@ -71,7 +71,7 @@ class TaskDetailView(RetrieveUpdateDestroyAPIView):
         return TaskUpdateSerializer
 
 
-class TaskCommentListView(generics.ListAPIView):
+class TaskCommentListView(generics.ListCreateAPIView):
     serializer_class = CommentSerializer
 
     def get_task(self):
@@ -84,4 +84,7 @@ class TaskCommentListView(generics.ListAPIView):
 
     def get_queryset(self):
         task = self.get_task()
-        return task.comments.select_related("author")
+        return task.comments.select_related("author").order_by("created_at")
+
+    def perform_create(self, serializer):
+        serializer.save(task=self.get_task(), author=self.request.user)
