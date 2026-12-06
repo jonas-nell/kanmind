@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from tasks_app.models import Task
 from boards_app.models import Board
 from .serializers import TaskSerializer, TaskCreateSerializer, TaskUpdateSerializer
-from .permissions import IsTaskBoardMember
+from .permissions import IsTaskBoardMember, IsTaskCreatorOrBoardOwner
 
 
 class AssignedToMeView(generics.ListAPIView):
@@ -53,15 +53,19 @@ class TaskCreateView(CreateAPIView):
             data=request.data, context={"request": request, "board": board}
         )
         serializer.is_valid(raise_exception=True)
-        task = serializer.save(board=board)
+        task = serializer.save(board=board, created_by=request.user)
 
         return Response(TaskSerializer(task).data, status=status.HTTP_201_CREATED)
 
 
 class TaskDetailView(RetrieveUpdateDestroyAPIView):
     queryset = Task.objects.select_related("board", "assignee", "reviewer")
-    permission_classes = [IsTaskBoardMember]
     http_method_names = ["patch", "delete", "options"]
+
+    def get_permissions(self):
+        if self.request.method == "DELETE":
+            return [IsTaskCreatorOrBoardOwner()]
+        return [IsTaskBoardMember()]
 
     def get_serializer_class(self):
         return TaskUpdateSerializer

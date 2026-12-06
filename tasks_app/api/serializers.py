@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from django.contrib.auth import get_user_model, User
+from django.contrib.auth import get_user_model
 
 from tasks_app.models import Task
 from boards_app.api.serializers import UserMiniSerializer

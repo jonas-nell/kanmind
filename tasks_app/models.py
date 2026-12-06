@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import User
 
 
 class Task(models.Model):
@@ -23,3 +24,7 @@ class Task(models.Model):
         max_length=20, choices=STATUS_CHOICES, default='to-do')
     priority = models.CharField(
         max_length=20, choices=PRIORITY_CHOICES, default='medium')
+
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="created_tasks"
+    )
