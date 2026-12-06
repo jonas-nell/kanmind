@@ -1,9 +1,12 @@
-from django.db.models import Q
+from django.db.models import Q, Prefetch
 from rest_framework import generics, status
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 
 from boards_app.models import Board
-from .serializers import BoardListSerializer, BoardCreateSerializer
+from tasks_app.models import Task
+from .serializers import BoardListSerializer, BoardCreateSerializer, BoardDetailSerializer
+from .permissions import IsBoardOwnerOrMember
 
 
 class BoardListView(generics.ListCreateAPIView):
@@ -34,3 +37,17 @@ class BoardListView(generics.ListCreateAPIView):
             BoardListSerializer(board).data,
             status=status.HTTP_201_CREATED,
         )
+
+
+class BoardDetailView(generics.RetrieveAPIView):
+    serializer_class = BoardDetailSerializer
+    permission_classes = [IsAuthenticated, IsBoardOwnerOrMember]
+    lookup_url_kwarg = "board_id"
+    queryset = Board.objects.prefetch_related(
+        "members",
+        Prefetch(
+            "tasks",
+            queryset=Task.objects.select_related(
+                "assignee", "reviewer").prefetch_related("comments"),
+        ),
+    )
