@@ -13,3 +13,14 @@ class AssignedToMeView(generics.ListAPIView):
             .filter(assignee=self.request.user)
             .select_related("assignee", "reviewer")
         )
+
+
+class ReviewingTasksView(generics.ListAPIView):
+    serializer_class = TaskSerializer
+
+    def get_queryset(self):
+        return (
+            Task.objects
+            .filter(reviewer=self.request.user)
+            .select_related("board", "assignee", "reviewer")
+        )
