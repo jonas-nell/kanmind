@@ -4,10 +4,10 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import CreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.response import Response
 
-from tasks_app.models import Task
+from tasks_app.models import Task, Comment
 from boards_app.models import Board
 from .serializers import TaskSerializer, TaskCreateSerializer, TaskUpdateSerializer, CommentSerializer
-from .permissions import IsTaskBoardMember, IsTaskCreatorOrBoardOwner
+from .permissions import IsTaskBoardMember, IsTaskCreatorOrBoardOwner, IsCommentAuthor
 
 
 class AssignedToMeView(generics.ListAPIView):
@@ -88,3 +88,11 @@ class TaskCommentListView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         serializer.save(task=self.get_task(), author=self.request.user)
+
+class TaskCommentDetailView(generics.DestroyAPIView):
+    permission_classes = [IsCommentAuthor]
+    lookup_url_kwarg = "comment_id"
+
+    def get_queryset(self):
+        task = get_object_or_404(Task, pk=self.kwargs["task_id"])
+        return Comment.objects.filter(task=task)
