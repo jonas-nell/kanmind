@@ -2,11 +2,17 @@ from django.db.models import Q, Prefetch
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from rest_framework.views import APIView
 
 from boards_app.models import Board
 from tasks_app.models import Task
-from .serializers import BoardListSerializer, BoardCreateSerializer, BoardDetailSerializer, BoardUpdateSerializer
+from .serializers import BoardListSerializer, BoardCreateSerializer, BoardDetailSerializer, BoardUpdateSerializer, UserMiniSerializer
 from .permissions import IsBoardOwnerOrMember, IsBoardOwner
+
+User = get_user_model()
 
 
 class BoardListView(generics.ListCreateAPIView):
@@ -60,3 +66,32 @@ class BoardDetailView(generics.RetrieveUpdateDestroyAPIView):
         if self.request.method == "DELETE":
             return [IsAuthenticated(), IsBoardOwner()]
         return [IsAuthenticated(), IsBoardOwnerOrMember()]
+
+
+class EmailCheckView(APIView):
+
+    def get(self, request):
+        email = request.query_params.get("email")
+
+        if not email:
+            return Response(
+                {"error": "Email is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response(
+                {"error": "Invalid email format."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            return Response(
+                {"error": "Email not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(UserMiniSerializer(user).data, status=status.HTTP_200_OK)
