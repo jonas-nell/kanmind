@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from boards_app.models import Board
 from tasks_app.models import Task
-from .serializers import BoardListSerializer, BoardCreateSerializer, BoardDetailSerializer
+from .serializers import BoardListSerializer, BoardCreateSerializer, BoardDetailSerializer, BoardUpdateSerializer
 from .permissions import IsBoardOwnerOrMember
 
 
@@ -39,10 +39,10 @@ class BoardListView(generics.ListCreateAPIView):
         )
 
 
-class BoardDetailView(generics.RetrieveAPIView):
-    serializer_class = BoardDetailSerializer
+class BoardDetailView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated, IsBoardOwnerOrMember]
     lookup_url_kwarg = "board_id"
+    http_method_names = ["get", "patch", "head", "options"]
     queryset = Board.objects.prefetch_related(
         "members",
         Prefetch(
@@ -51,3 +51,8 @@ class BoardDetailView(generics.RetrieveAPIView):
                 "assignee", "reviewer").prefetch_related("comments"),
         ),
     )
+
+    def get_serializer_class(self):
+        if self.request.method == "PATCH":
+            return BoardUpdateSerializer
+        return BoardDetailSerializer
