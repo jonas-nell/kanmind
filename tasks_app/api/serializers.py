@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 
-from tasks_app.models import Task
+from tasks_app.models import Task, Comment
 from boards_app.api.serializers import UserMiniSerializer
 
 User = get_user_model()
@@ -114,3 +114,13 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
                     {f"{field}_id": "User must be a member of the board."}
                 )
         return attrs
+
+class CommentSerializer(serializers.ModelSerializer):
+    author = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Comment
+        fields = ["id", "created_at", "author", "content"]
+
+    def get_author(self, obj):
+        return obj.author.first_name or obj.author.username

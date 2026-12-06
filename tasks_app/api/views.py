@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from tasks_app.models import Task
 from boards_app.models import Board
-from .serializers import TaskSerializer, TaskCreateSerializer, TaskUpdateSerializer
+from .serializers import TaskSerializer, TaskCreateSerializer, TaskUpdateSerializer, CommentSerializer
 from .permissions import IsTaskBoardMember, IsTaskCreatorOrBoardOwner
 
 
@@ -69,3 +69,19 @@ class TaskDetailView(RetrieveUpdateDestroyAPIView):
 
     def get_serializer_class(self):
         return TaskUpdateSerializer
+
+
+class TaskCommentListView(generics.ListAPIView):
+    serializer_class = CommentSerializer
+
+    def get_task(self):
+        task = get_object_or_404(Task, pk=self.kwargs["task_id"])   # 404
+        self.check_object_permissions(self.request, task)           # 403
+        return task
+
+    def get_permissions(self):
+        return [IsTaskBoardMember()]
+
+    def get_queryset(self):
+        task = self.get_task()
+        return task.comments.select_related("author")
