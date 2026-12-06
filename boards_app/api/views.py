@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from boards_app.models import Board
 from tasks_app.models import Task
 from .serializers import BoardListSerializer, BoardCreateSerializer, BoardDetailSerializer, BoardUpdateSerializer
-from .permissions import IsBoardOwnerOrMember
+from .permissions import IsBoardOwnerOrMember, IsBoardOwner
 
 
 class BoardListView(generics.ListCreateAPIView):
@@ -39,10 +39,9 @@ class BoardListView(generics.ListCreateAPIView):
         )
 
 
-class BoardDetailView(generics.RetrieveUpdateAPIView):
-    permission_classes = [IsAuthenticated, IsBoardOwnerOrMember]
+class BoardDetailView(generics.RetrieveUpdateDestroyAPIView):
     lookup_url_kwarg = "board_id"
-    http_method_names = ["get", "patch", "head", "options"]
+    http_method_names = ["get", "patch", "delete", "head", "options"]
     queryset = Board.objects.prefetch_related(
         "members",
         Prefetch(
@@ -56,3 +55,8 @@ class BoardDetailView(generics.RetrieveUpdateAPIView):
         if self.request.method == "PATCH":
             return BoardUpdateSerializer
         return BoardDetailSerializer
+
+    def get_permissions(self):
+        if self.request.method == "DELETE":
+            return [IsAuthenticated(), IsBoardOwner()]
+        return [IsAuthenticated(), IsBoardOwnerOrMember()]
