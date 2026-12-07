@@ -8,6 +8,12 @@ User = get_user_model()
 
 
 class TaskSerializer(serializers.ModelSerializer):
+    """
+    Read representation of a task.
+
+    Users are returned as nested objects (id, email, fullname) instead
+    of plain IDs.
+    """
     assignee = UserMiniSerializer(read_only=True)
     reviewer = UserMiniSerializer(read_only=True)
     comments_count = serializers.SerializerMethodField()
@@ -28,10 +34,19 @@ class TaskSerializer(serializers.ModelSerializer):
         ]
 
     def get_comments_count(self, obj):
-        return 0
+        """Number of comments on the task."""
+        return obj.comments.count()
 
 
 class TaskCreateSerializer(serializers.ModelSerializer):
+    """
+    Validates the data for creating a task.
+
+    The board is not part of the input. The view has to pass it as
+    serializer context (context={"board": board}) and set it when
+    saving. Assignee and reviewer are sent as user IDs and must be
+    members of that board.
+    """
     assignee_id = serializers.PrimaryKeyRelatedField(
         source="assignee",
         queryset=User.objects.all(),
@@ -58,6 +73,7 @@ class TaskCreateSerializer(serializers.ModelSerializer):
         ]
 
     def _check_member(self, user, field_name):
+        """Raise a validation error if the user is not on the board."""
         board = self.context["board"]
         if user is not None and not board.members.filter(pk=user.pk).exists():
             raise serializers.ValidationError(
@@ -65,12 +81,14 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             )
 
     def validate(self, attrs):
+        """Make sure assignee and reviewer (if given) are board members."""
         self._check_member(attrs.get("assignee"), "assignee_id")
         self._check_member(attrs.get("reviewer"), "reviewer_id")
         return attrs
 
 
 class UserMiniSerializer(serializers.ModelSerializer):
+    """Minimal user representation (id, email, fullname)."""
     fullname = serializers.CharField(source="first_name", read_only=True)
 
     class Meta:
@@ -79,6 +97,12 @@ class UserMiniSerializer(serializers.ModelSerializer):
 
 
 class TaskUpdateSerializer(serializers.ModelSerializer):
+    """
+    Handles updates of an existing task.
+
+    Assignee and reviewer are written as IDs (assignee_id, reviewer_id)
+    and returned as nested user objects (assignee, reviewer).
+    """
     assignee_id = serializers.PrimaryKeyRelatedField(
         queryset=User.objects.all(), source="assignee",
         required=False, allow_null=True,
@@ -99,6 +123,12 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
     def validate(self, attrs):
+        """
+        Reject board changes and check assignee/reviewer membership.
+
+        Uses self.instance, so this serializer only works for updates
+        of an existing task, not for creating one.
+        """
         if "board" in self.initial_data:
             raise serializers.ValidationError(
                 {"board": "Changing the board is not allowed."})
@@ -116,6 +146,12 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         return attrs
 
 class CommentSerializer(serializers.ModelSerializer):
+    """
+    Representation of a task comment.
+
+    Only "content" is writable. The view has to set the task and the
+    author when saving, e.g. serializer.save(task=task, author=request.user).
+    """
     author = serializers.SerializerMethodField()
 
     class Meta:
@@ -124,4 +160,5 @@ class CommentSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "author"]
 
     def get_author(self, obj):
+        """Return the author's full name, or the username as a fallback."""
         return obj.author.first_name or obj.author.username

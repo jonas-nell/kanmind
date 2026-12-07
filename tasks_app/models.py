@@ -3,6 +3,12 @@ from django.contrib.auth.models import User
 
 
 class Task(models.Model):
+    """
+    A single task (ticket) on a board.
+
+    Each task belongs to exactly one board and has a status and a
+    priority, both limited to the choices defined below.
+    """
     STATUS_CHOICES = [
         ('to-do', 'To do'),
         ('in-progress', 'In progress'),
@@ -31,6 +37,7 @@ class Task(models.Model):
 
 
 class Comment(models.Model):
+    """A comment written by a user on a task."""
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="comments")
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="comments")
     content = models.TextField()

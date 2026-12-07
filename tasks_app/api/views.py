@@ -11,6 +11,7 @@ from .permissions import IsTaskBoardMember, IsTaskCreatorOrBoardOwner, IsComment
 
 
 class AssignedToMeView(generics.ListAPIView):
+    """GET: list all tasks where the current user is the assignee."""
     serializer_class = TaskSerializer
 
     def get_queryset(self):
@@ -22,6 +23,7 @@ class AssignedToMeView(generics.ListAPIView):
 
 
 class ReviewingTasksView(generics.ListAPIView):
+    """GET: list all tasks where the current user is the reviewer."""
     serializer_class = TaskSerializer
 
     def get_queryset(self):
@@ -33,10 +35,23 @@ class ReviewingTasksView(generics.ListAPIView):
 
 
 class TaskCreateView(CreateAPIView):
+    """
+    POST: create a task on a board.
+
+    The board ID is sent in the request body ("board"). Only members of
+    that board may create tasks on it.
+    """
     queryset = Task.objects.all()
     serializer_class = TaskCreateSerializer
 
     def create(self, request, *args, **kwargs):
+        """
+        Validate the board, check membership, then create the task.
+
+        create() is overridden because the board comes from the request
+        body and not from the URL, and because the response uses a
+        different serializer (TaskSerializer) than the input.
+        """
         board_id = request.data.get("board")
         if board_id is None:
             raise ValidationError({"board": "This field is required."})
@@ -59,10 +74,15 @@ class TaskCreateView(CreateAPIView):
 
 
 class TaskDetailView(RetrieveUpdateDestroyAPIView):
+    """
+    PATCH: update a task (board members only).
+    DELETE: delete a task (task creator or board owner only).
+    """
     queryset = Task.objects.select_related("board", "assignee", "reviewer")
     http_method_names = ["patch", "delete", "options"]
 
     def get_permissions(self):
+        """Deleting has stricter rules than editing, see permissions.py."""
         if self.request.method == "DELETE":
             return [IsTaskCreatorOrBoardOwner()]
         return [IsTaskBoardMember()]
@@ -72,9 +92,19 @@ class TaskDetailView(RetrieveUpdateDestroyAPIView):
 
 
 class TaskCommentListView(generics.ListCreateAPIView):
+    """
+    GET: list the comments of a task, oldest first.
+    POST: add a comment to the task as the current user.
+    """
     serializer_class = CommentSerializer
 
     def get_task(self):
+        """
+        Load the task from the URL and check access to it.
+
+        Used by both GET and POST, so the access rules are the same
+        for reading and writing comments.
+        """
         task = get_object_or_404(Task, pk=self.kwargs["task_id"])   # 404
         self.check_object_permissions(self.request, task)           # 403
         return task
@@ -90,9 +120,11 @@ class TaskCommentListView(generics.ListCreateAPIView):
         serializer.save(task=self.get_task(), author=self.request.user)
 
 class TaskCommentDetailView(generics.DestroyAPIView):
+    """DELETE: delete a comment (its author only)."""
     permission_classes = [IsCommentAuthor]
     lookup_url_kwarg = "comment_id"
 
     def get_queryset(self):
+        """Only comments of the task in the URL can be found."""
         task = get_object_or_404(Task, pk=self.kwargs["task_id"])
         return Comment.objects.filter(task=task)
