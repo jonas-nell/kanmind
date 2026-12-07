@@ -30,16 +30,28 @@ class Task(models.Model):
         max_length=20, choices=STATUS_CHOICES, default='to-do')
     priority = models.CharField(
         max_length=20, choices=PRIORITY_CHOICES, default='medium')
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    assignee = models.ForeignKey(User, null=True, blank=True,
+                                 on_delete=models.SET_NULL, related_name='assigned_tasks')
+    reviewer = models.ForeignKey(User, null=True, blank=True,
+                                 on_delete=models.SET_NULL, related_name='review_tasks')
+    due_date = models.DateField(null=True, blank=True)
 
     created_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, related_name="created_tasks"
     )
 
+    def __str__(self):
+        return self.title
+
 
 class Comment(models.Model):
     """A comment written by a user on a task."""
-    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="comments")
-    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="comments")
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="comments")
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
